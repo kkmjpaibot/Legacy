@@ -40,7 +40,7 @@ function botResponse(callback) {
     setTimeout(() => {
         showTyping(false);
         callback();
-    }, 3000);
+    }, 1200);
 }
 
 /* -------------------------
@@ -80,14 +80,16 @@ function send() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload)
         })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error('Network response was not ok');
+            return res.json();
+        })
         .then(data => {
             if (data.error) {
                 addMessage(data.error);
                 return;
             }
 
-            // Display multiple messages if returned
             if (data.messages) {
                 data.messages.forEach(msg => addMessage(msg));
             } else {
@@ -99,7 +101,7 @@ function send() {
             if (step === "contribution") {
                 addMessage("Well done. That’s an excellent option to start with. Let me calculate how much you will have.");
                 setTimeout(() => {
-                    showContributionButtons();
+                    showContributionButtonsSequentially();
                     setInputDisabled(true);
                 }, 1000);
             } else {
@@ -110,24 +112,43 @@ function send() {
                 setTimeout(() => addMessage(questions[step]), 500);
             }
 
-            if (step === "signup") showSignupButtons();
+            if (step === "signup") showSignupButtonsSequentially();
+        })
+        .catch(err => {
+            console.error(err);
+            addMessage("⚠️ Sorry, something went wrong. Please try again later.");
         });
     });
 }
 
 /* -------------------------
-   Contribution buttons
+   Contribution Buttons (Sequential with fade-in)
 -------------------------- */
-function showContributionButtons() {
-    document.getElementById("buttons").innerHTML = `
-        <button onclick="selectContribution(200)">RM 200</button>
-        <button onclick="selectContribution(400)">RM 400</button>
-        <button onclick="selectContribution(600)">RM 600</button>
-        <button onclick="selectContribution(800)">RM 800</button>
-    `;
+function showContributionButtonsSequentially() {
+    const amounts = [200, 400, 600, 800];
+    addMessage('<div class="option-buttons" id="contribution-buttons"></div>', "bot");
+    const container = document.getElementById("contribution-buttons");
+
+    amounts.forEach((amt, index) => {
+        setTimeout(() => {
+            const btn = document.createElement("button");
+            btn.innerText = `RM ${amt}`;
+            btn.style.setProperty("--delay", `${index * 0.3}s`);
+            btn.onclick = () => selectContribution(btn, amt);
+            container.appendChild(btn);
+        }, index * 300);
+    });
 }
 
-function selectContribution(amount) {
+/* -------------------------
+   Select Contribution
+-------------------------- */
+function selectContribution(button, amount) {
+    if (button.disabled) return; // Prevent multiple clicks
+    button.disabled = true;
+    button.style.opacity = 0.6;
+    button.style.cursor = "not-allowed";
+
     addMessage(`RM ${amount}`, "user");
 
     botResponse(() => {
@@ -136,7 +157,10 @@ function selectContribution(amount) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ amount })
         })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error('Network response was not ok');
+            return res.json();
+        })
         .then(data => {
             if (data.messages) {
                 data.messages.forEach(msg => addMessage(msg));
@@ -145,27 +169,48 @@ function selectContribution(amount) {
             }
 
             step = data.next;
-            document.getElementById("buttons").innerHTML = "";
             setInputDisabled(false);
 
             if (questions[step]) {
                 setTimeout(() => addMessage(questions[step]), 500);
             }
+        })
+        .catch(err => {
+            console.error(err);
+            addMessage("⚠️ Sorry, something went wrong. Please try again later.");
+            setInputDisabled(false);
         });
     });
 }
 
 /* -------------------------
-   Signup buttons
+   Signup Buttons (Sequential with fade-in)
 -------------------------- */
-function showSignupButtons() {
-    document.getElementById("buttons").innerHTML = `
-        <button onclick="selectSignup('yes')">Yes</button>
-        <button onclick="selectSignup('no')">No</button>
-    `;
+function showSignupButtonsSequentially() {
+    const options = ["yes", "no"];
+    addMessage('<div class="option-buttons" id="signup-buttons"></div>', "bot");
+    const container = document.getElementById("signup-buttons");
+
+    options.forEach((opt, index) => {
+        setTimeout(() => {
+            const btn = document.createElement("button");
+            btn.innerText = opt.toUpperCase();
+            btn.style.setProperty("--delay", `${index * 0.3}s`);
+            btn.onclick = () => selectSignup(btn, opt);
+            container.appendChild(btn);
+        }, index * 300);
+    });
 }
 
-function selectSignup(choice) {
+/* -------------------------
+   Select Signup
+-------------------------- */
+function selectSignup(button, choice) {
+    if (button.disabled) return; // Prevent multiple clicks
+    button.disabled = true;
+    button.style.opacity = 0.6;
+    button.style.cursor = "not-allowed";
+
     addMessage(choice.toUpperCase(), "user");
 
     botResponse(() => {
@@ -174,7 +219,10 @@ function selectSignup(choice) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ choice })
         })
-        .then(res => res.json())
+        .then(res => {
+            if (!res.ok) throw new Error('Network response was not ok');
+            return res.json();
+        })
         .then(data => {
             if (data.messages) {
                 data.messages.forEach(msg => addMessage(msg));
@@ -183,9 +231,11 @@ function selectSignup(choice) {
             }
 
             step = data.next;
-            document.getElementById("buttons").innerHTML = `
-                <button onclick="restartChat()">Restart Again</button>
-            `;
+            addMessage(`<div class="option-buttons"><button onclick="restartChat()">Restart Again</button></div>`, "bot");
+        })
+        .catch(err => {
+            console.error(err);
+            addMessage("⚠️ Sorry, something went wrong. Please try again later.");
         });
     });
 }
