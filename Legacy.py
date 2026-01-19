@@ -31,21 +31,31 @@ def submit_name():
 
 
 # -----------------------
-# Submit Date of Birth
+#  Date of Birth
 # -----------------------
 @app.route("/submit_dob", methods=["POST"])
 def submit_dob():
     dob = request.json.get("dob", "").strip()
     try:
-        birth_date = datetime.datetime.strptime(dob, "%d/%m/%Y")
-        age = datetime.date.today().year - birth_date.year
+        birth_date = datetime.datetime.strptime(dob, "%d/%m/%Y").date()
+        today = datetime.date.today()
+
+        age = today.year - birth_date.year - (
+            (today.month, today.day) < (birth_date.month, birth_date.day)
+        )
+
         if age < 18:
-            return jsonify(error="You must be at least 18 years old.")
+            return jsonify(error="You must be at least 18 years old to use this chatbot.")
+
+        if age > 79:
+            return jsonify(error="This chatbot is only for users aged 18 to 79.Please try again later or contact our agent for assistance at https://wa.me/60168357258.")
+
     except:
         return jsonify(error="Invalid format of Date of Birth. Please use DD/MM/YYYY.")
 
     session["dob"] = dob
     session["age"] = age
+
     return jsonify(
         message=f"{age} is an excellent age to start planning for retirement.",
         next="retirement"

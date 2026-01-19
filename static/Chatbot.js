@@ -42,6 +42,40 @@ function botResponse(callback) {
         callback();
     }, 1200);
 }
+/* VALIDATION AGE*/
+/* -------------------------
+   Validate Age
+-------------------------- */
+function validateAge(dob) {
+    const parts = dob.split("/");
+    if (parts.length !== 3) return { valid: false, error: "Invalid format. Please use DD/MM/YYYY." };
+
+    const day = parseInt(parts[0]);
+    const month = parseInt(parts[1]) - 1; // JS months are 0-indexed
+    const year = parseInt(parts[2]);
+
+    if (isNaN(day) || isNaN(month) || isNaN(year)) {
+        return { valid: false, error: "Invalid numbers in date. Please use DD/MM/YYYY." };
+    }
+
+    const birthDate = new Date(year, month, day);
+    if (birthDate > new Date()) {
+        return { valid: false, error: "Date of birth cannot be in the future." };
+    }
+
+    const today = new Date();
+    let age = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+    }
+
+    if (age < 18) return { valid: false, error: "You must be at least 18 years old to use this chatbot.Please try again or contact this number 0168357258 for assistance." };
+    if (age > 79) return { valid: false, error: "This chatbot is only for users aged 18 to 79. Please try again or contact this number 0168357258 for assistance" };
+
+    return { valid: true, age: age };
+}
+
 
 /* -------------------------
    Send message
@@ -65,7 +99,17 @@ function send() {
 
     switch (step) {
         case "name": endpoint = "/submit_name"; payload = { name: value }; break;
-        case "dob": endpoint = "/submit_dob"; payload = { dob: value }; break;
+       case "dob":
+    const ageValidation = validateAge(value);
+    if (!ageValidation.valid) {
+        addMessage(`❌ ${ageValidation.error}`, "bot");
+        return;
+    }
+    endpoint = "/submit_dob";
+    payload = { dob: value };
+    break;
+
+
         case "retirement": endpoint = "/submit_retirement"; payload = { retirement_age: value }; break;
         case "monthly": endpoint = "/submit_monthly"; payload = { monthly: value }; break;
         case "epf": endpoint = "/submit_epf"; payload = { epf: value }; break;
